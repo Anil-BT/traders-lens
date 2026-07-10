@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Trades: each user can only read/write their own documents
+    match /trades/{tradeId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.id == tradeId
+                    && request.resource.data.keys().hasAll([
+                      'id', 'userId', 'symbol', 'direction', 'tradeType',
+                      'status', 'entryDate', 'entryPrice', 'quantity',
+                      'fees', 'tags', 'createdAt', 'updatedAt'
+                    ]);
+
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.id == tradeId;
+
+      allow delete: if request.auth != null
+                    && resource.data.userId == request.auth.uid;
+    }
+  }
+}
