@@ -101,7 +101,7 @@ export function LoginForm() {
           from the Firebase Console, then restart the dev server.
         </p>
         <a href="/" className="btn btn-primary">
-          Continue offline (IndexedDB)
+          Continue without account
         </a>
       </div>
     );

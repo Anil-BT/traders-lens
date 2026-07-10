@@ -1,0 +1,26 @@
+PASTE INTO: Firebase Console → Firestore Database → Rules → Publish
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /trades/{tradeId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid;
+
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid;
+
+      allow delete: if request.auth != null
+                    && resource.data.userId == request.auth.uid;
+    }
+  }
+}
+
+IMPORTANT:
+- Click Publish and wait until it says published
+- Every trade document MUST have field: userId = your Auth UID
+- Authentication → Users → copy UID and compare to trade.userId in Firestore Data

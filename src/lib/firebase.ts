@@ -1,6 +1,11 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import {
+  initializeFirestore,
+  getFirestore,
+  memoryLocalCache,
+  type Firestore,
+} from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -12,7 +17,6 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-/** True when the minimum public Firebase env vars are present. */
 export function isFirebaseConfigured(): boolean {
   return Boolean(
     firebaseConfig.apiKey &&
@@ -45,9 +49,21 @@ export function getFirebaseAuth(): Auth {
   return auth;
 }
 
+/**
+ * Firestore with in-memory cache only — no IndexedDB offline persistence.
+ * Prevents deleted/offline writes from reappearing after console deletes.
+ */
 export function getFirebaseDb(): Firestore {
   if (!db) {
-    db = getFirestore(getFirebaseApp());
+    const appInstance = getFirebaseApp();
+    try {
+      db = initializeFirestore(appInstance, {
+        localCache: memoryLocalCache(),
+      });
+    } catch {
+      // Already initialized in this runtime
+      db = getFirestore(appInstance);
+    }
   }
   return db;
 }

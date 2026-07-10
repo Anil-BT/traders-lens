@@ -13,7 +13,6 @@ import {
   LogOut,
   LogIn,
   Cloud,
-  HardDrive,
   UserRound,
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
@@ -76,21 +75,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {!isLogin && <DateRangeSelect />}
 
-            {!isLogin && (
+            {!isLogin && storageMode === "firestore" && (
               <span
                 className="hidden xl:inline-flex items-center gap-1 text-[0.7rem] font-medium text-[var(--text-tertiary)] px-1"
-                title={
-                  storageMode === "firestore"
-                    ? "Synced to Firebase"
-                    : "Stored in this browser only"
-                }
+                title="Trades stored in Firebase Firestore"
               >
-                {storageMode === "firestore" ? (
-                  <Cloud className="h-3.5 w-3.5" />
-                ) : (
-                  <HardDrive className="h-3.5 w-3.5" />
-                )}
-                {storageMode === "firestore" ? "Cloud" : "Local"}
+                <Cloud className="h-3.5 w-3.5" />
+                Firestore
               </span>
             )}
 
@@ -182,8 +173,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <p className="text-xs text-[var(--text-tertiary)] tracking-wide">
           Traders Lens ·{" "}
           {storageMode === "firestore"
-            ? "Synced with Firebase"
-            : "Local browser storage"}
+            ? "Data in Firebase Firestore"
+            : "Sign in to use the journal"}
           {guestMode && configured ? " · Guest mode" : ""}
         </p>
       </footer>

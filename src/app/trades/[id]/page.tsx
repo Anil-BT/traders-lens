@@ -130,9 +130,16 @@ export default function TradeDetailPage({
             type="button"
             className="btn btn-danger btn-sm"
             onClick={async () => {
-              if (confirm("Delete this trade?")) {
+              if (!confirm("Delete this trade from Firebase?")) return;
+              try {
                 await removeTrade(trade.id);
                 router.push("/trades");
+              } catch (e) {
+                alert(
+                  e instanceof Error
+                    ? `Delete failed: ${e.message}`
+                    : "Delete failed"
+                );
               }
             }}
           >

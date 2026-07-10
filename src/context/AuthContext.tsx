@@ -192,8 +192,8 @@ export function useAuth() {
   return ctx;
 }
 
-export function useStorageMode(): "firestore" | "local" {
-  const { user, guestMode, configured } = useAuth();
+export function useStorageMode(): "firestore" | "none" {
+  const { user, configured } = useAuth();
   if (configured && user) return "firestore";
-  return "local";
+  return "none";
 }

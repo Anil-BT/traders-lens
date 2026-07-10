@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Download, Upload, Trash2, Cloud } from "lucide-react";
+import { Download, Upload, Trash2 } from "lucide-react";
 import { useRef } from "react";
 import { useTrades } from "@/context/TradesContext";
 import { TradeTable } from "@/components/trades/TradeTable";
@@ -19,7 +19,6 @@ export default function TradesPage() {
     exportJson,
     importJson,
     clearAll,
-    migrateLocalToCloud,
     storageMode,
     loading,
   } = useTrades();
@@ -166,39 +165,18 @@ export default function TradesPage() {
           title="Data"
           description={
             storageMode === "firestore"
-              ? "Trades sync to Firebase (your account only)"
-              : "Trades stored in this browser (IndexedDB)"
+              ? "All trades are stored in Firebase Firestore (your account only). No IndexedDB."
+              : "Sign in to load and save trades in Firestore."
           }
         />
         <div className="flex flex-wrap gap-2">
-          {storageMode === "firestore" && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={async () => {
-                try {
-                  const n = await migrateLocalToCloud();
-                  alert(
-                    n
-                      ? `Migrated ${n} local trade(s) into your cloud journal.`
-                      : "No local trades found to migrate."
-                  );
-                } catch (e) {
-                  alert(e instanceof Error ? e.message : "Migration failed");
-                }
-              }}
-            >
-              <Cloud className="h-3.5 w-3.5" />
-              Migrate local → cloud
-            </button>
-          )}
           <button
             type="button"
             className="btn btn-danger btn-sm"
             onClick={async () => {
               if (
                 !confirm(
-                  "Delete ALL trades permanently? This clears cloud and this browser. Cannot be undone."
+                  "Delete ALL trades permanently from Firebase? Cannot be undone."
                 )
               ) {
                 return;

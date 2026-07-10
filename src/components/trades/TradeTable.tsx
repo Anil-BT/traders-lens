@@ -18,7 +18,7 @@ export function TradeTable({
   onDelete,
 }: {
   trades: ComputedTrade[];
-  onDelete?: (id: string) => void;
+  onDelete?: (id: string) => void | Promise<void>;
 }) {
   if (!trades.length) {
     return (
@@ -127,8 +127,18 @@ export function TradeTable({
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon"
-                        onClick={() => {
-                          if (confirm(`Delete ${t.symbol} trade?`)) onDelete(t.id);
+                        onClick={async () => {
+                          if (!confirm(`Delete ${t.symbol} trade?`)) return;
+                          try {
+                            await onDelete(t.id);
+                          } catch (e) {
+                            console.error(e);
+                            alert(
+                              e instanceof Error
+                                ? `Delete failed: ${e.message}`
+                                : "Delete failed. Check Firestore rules / console."
+                            );
+                          }
                         }}
                         aria-label="Delete trade"
                       >

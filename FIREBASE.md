@@ -106,11 +106,17 @@ Restart the dev server after saving (`.env.local` is only read at startup).
 2. Start in **production mode**
 3. Pick a region close to you
 
-### Security rules
+### Security rules (required for delete)
 
-In **Firestore → Rules**, paste the contents of `firestore.rules` from this repo, then **Publish**.
+In **Firestore → Rules**, paste the full contents of `firestore.rules` from this repo, then click **Publish**.
 
-Rules ensure each signed-in user can only read/write documents where `userId == auth.uid`.
+Without published rules, create/read may work with loose defaults, but **delete** often fails with **Missing or insufficient permissions**.
+
+Rules require:
+- User is signed in (`request.auth != null`)
+- Document field `userId` equals `request.auth.uid`
+
+If old trades lack a `userId` field, delete will fail until you re-create them or fix the field in the console.
 
 ### Index note
 
