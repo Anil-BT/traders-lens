@@ -41,6 +41,7 @@ export function TradeTable({
               <th>Symbol</th>
               <th>Type</th>
               <th>Side</th>
+              <th>Strike</th>
               <th>Entry</th>
               <th>Exit</th>
               <th>Setup</th>
@@ -75,6 +76,9 @@ export function TradeTable({
                     <span className={`badge badge-${t.direction}`}>
                       {t.direction}
                     </span>
+                  </td>
+                  <td className="tabular-nums text-[var(--text-secondary)]">
+                    {t.strikePrice != null ? t.strikePrice.toLocaleString("en-IN") : "—"}
                   </td>
                   <td>
                     <div className="tabular-nums">{t.entryPrice.toFixed(2)}</div>

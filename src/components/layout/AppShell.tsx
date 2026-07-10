@@ -14,12 +14,14 @@ import {
   LogIn,
   Cloud,
   HardDrive,
+  UserRound,
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useTrades } from "@/context/TradesContext";
 import { clsx } from "@/lib/format";
 import { LogoWordmark } from "@/components/brand/Logo";
+import { DateRangeSelect } from "@/components/ui/DateRangeSelect";
 
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
@@ -31,7 +33,7 @@ const NAV = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { theme, toggle } = useTheme();
-  const { user, guestMode, signOut, configured } = useAuth();
+  const { user, guestMode, signOut, configured, displayName } = useAuth();
   const { storageMode } = useTrades();
   const isLogin = pathname === "/login";
 
@@ -71,10 +73,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {!isLogin && <DateRangeSelect />}
+
             {!isLogin && (
               <span
-                className="hidden sm:inline-flex items-center gap-1 text-[0.7rem] font-medium text-[var(--text-tertiary)] px-2"
+                className="hidden xl:inline-flex items-center gap-1 text-[0.7rem] font-medium text-[var(--text-tertiary)] px-1"
                 title={
                   storageMode === "firestore"
                     ? "Synced to Firebase"
@@ -104,24 +108,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
+            {!isLogin && (
+              <Link
+                href="/profile"
+                className="btn btn-ghost btn-sm hidden sm:inline-flex max-w-[160px]"
+                title="Edit display name"
+              >
+                <UserRound className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{displayName}</span>
+              </Link>
+            )}
+
             {!isLogin && user && (
-              <>
-                <span className="hidden lg:inline text-xs text-[var(--text-secondary)] max-w-[140px] truncate">
-                  {user.displayName || user.email}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-icon"
-                  onClick={async () => {
-                    await signOut();
-                    window.location.href = configured ? "/login" : "/";
-                  }}
-                  title="Sign out"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                onClick={async () => {
+                  await signOut();
+                  window.location.href = configured ? "/login" : "/";
+                }}
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             )}
 
             {!isLogin && guestMode && configured && !user && (

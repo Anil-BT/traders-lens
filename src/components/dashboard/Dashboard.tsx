@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
+import { format } from "date-fns";
 import {
   TrendingUp,
   Target,
@@ -9,6 +11,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Flame,
+  CalendarDays,
+  Wallet,
 } from "lucide-react";
 import { useTrades } from "@/context/TradesContext";
 import { MetricCard } from "@/components/ui/MetricCard";
@@ -18,10 +22,12 @@ import { BreakdownBars } from "@/components/charts/BreakdownBars";
 import { RDistribution } from "@/components/charts/RDistribution";
 import { TradeTable } from "@/components/trades/TradeTable";
 import { PnLCalendar } from "@/components/calendar/PnLCalendar";
+import { DailyCardExport } from "@/components/dashboard/DailyCardExport";
 import {
   buildEquityCurve,
-  breakdownByTradeType,
+  breakdownByHour,
   dailyPnlMap,
+  daySummary,
 } from "@/lib/metrics";
 import {
   formatCurrency,
@@ -33,11 +39,14 @@ import {
 import { TRADE_TYPE_LABELS } from "@/lib/types";
 
 export function Dashboard() {
-  const { trades, metrics, loading, removeTrade } = useTrades();
-  const equity = buildEquityCurve(trades);
-  const byType = breakdownByTradeType(trades);
-  const days = dailyPnlMap(trades);
-  const recent = [...trades]
+  const { trades, rangeTrades, metrics, loading, removeTrade } = useTrades();
+  const equity = buildEquityCurve(rangeTrades);
+  const byHour = breakdownByHour(rangeTrades);
+  const days = dailyPnlMap(rangeTrades);
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+  // Today is always calendar-today (not range-dependent)
+  const today = useMemo(() => daySummary(trades, todayKey), [trades, todayKey]);
+  const recent = [...rangeTrades]
     .filter((t) => t.status === "closed")
     .sort((a, b) => (a.exitDate! < b.exitDate! ? 1 : -1))
     .slice(0, 8);
@@ -81,23 +90,65 @@ export function Dashboard() {
         </div>
       </header>
 
-      {/* Hero P&L strip */}
-      <section className="card p-6 sm:p-8 relative overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.07] pointer-events-none"
-          style={{
-            background:
-              metrics.totalPnl >= 0
-                ? "radial-gradient(ellipse at 20% 0%, var(--profit), transparent 55%)"
-                : "radial-gradient(ellipse at 20% 0%, var(--loss), transparent 55%)",
-          }}
-        />
-        <div className="relative grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div>
-            <p className="metric-label">Net P&L</p>
+      {/* Today vs overall P&L */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="card p-6 sm:p-8 relative overflow-hidden">
+          <div
+            className="absolute inset-0 opacity-[0.08] pointer-events-none"
+            style={{
+              background:
+                today.pnl >= 0
+                  ? "radial-gradient(ellipse at 10% 0%, var(--profit), transparent 55%)"
+                  : "radial-gradient(ellipse at 10% 0%, var(--loss), transparent 55%)",
+            }}
+          />
+          <div className="relative">
+            <div className="flex items-center gap-2 mb-3">
+              <CalendarDays className="h-4 w-4 text-[var(--text-tertiary)]" />
+              <p className="metric-label !mb-0">Today&apos;s P&L</p>
+            </div>
             <p
               className={clsx(
-                "text-4xl sm:text-5xl font-semibold tracking-tight mt-2 tabular-nums",
+                "text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums",
+                today.pnl > 0 && "pnl-profit",
+                today.pnl < 0 && "pnl-loss"
+              )}
+            >
+              {formatCurrency(today.pnl)}
+            </p>
+            <p className="text-sm text-[var(--text-secondary)] mt-2">
+              {today.count} closed today · {today.winners}W / {today.losers}L
+              {today.count > 0 && (
+                <span className="text-[var(--text-tertiary)]">
+                  {" "}
+                  · WR {formatPct(today.winRate, 0)}
+                </span>
+              )}
+            </p>
+            <p className="text-xs text-[var(--text-tertiary)] mt-1">
+              {format(new Date(), "EEEE, d MMM yyyy")} · INR
+            </p>
+          </div>
+        </div>
+
+        <div className="card p-6 sm:p-8 relative overflow-hidden">
+          <div
+            className="absolute inset-0 opacity-[0.08] pointer-events-none"
+            style={{
+              background:
+                metrics.totalPnl >= 0
+                  ? "radial-gradient(ellipse at 10% 0%, var(--profit), transparent 55%)"
+                  : "radial-gradient(ellipse at 10% 0%, var(--loss), transparent 55%)",
+            }}
+          />
+          <div className="relative">
+            <div className="flex items-center gap-2 mb-3">
+              <Wallet className="h-4 w-4 text-[var(--text-tertiary)]" />
+              <p className="metric-label !mb-0">Overall P&L</p>
+            </div>
+            <p
+              className={clsx(
+                "text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums",
                 metrics.totalPnl > 0 && "pnl-profit",
                 metrics.totalPnl < 0 && "pnl-loss"
               )}
@@ -105,59 +156,48 @@ export function Dashboard() {
               {formatCurrency(metrics.totalPnl)}
             </p>
             <p className="text-sm text-[var(--text-secondary)] mt-2">
-              {metrics.closedTrades} closed · {metrics.openTrades} open
+              {metrics.closedTrades} closed · {metrics.openTrades} open ·{" "}
+              {formatPct(metrics.winRate, 0)} WR
             </p>
-          </div>
-          <div className="grid grid-cols-2 gap-6 md:col-span-2">
-            <div>
-              <p className="metric-label">Win rate</p>
-              <p className="metric-value mt-1">
-                {formatPct(metrics.winRate)}
-              </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">
-                {metrics.winners}W / {metrics.losers}L
-              </p>
-            </div>
-            <div>
-              <p className="metric-label">Expectancy</p>
-              <p
-                className={clsx(
-                  "metric-value mt-1",
-                  (metrics.expectancy ?? 0) > 0 && "pnl-profit",
-                  (metrics.expectancy ?? 0) < 0 && "pnl-loss"
-                )}
-              >
-                {formatCurrency(metrics.expectancy)}
-              </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">
-                Per trade edge
-              </p>
-            </div>
-            <div>
-              <p className="metric-label">Profit factor</p>
-              <p className="metric-value mt-1">
-                {metrics.profitFactor != null
-                  ? formatNumber(metrics.profitFactor, 2)
-                  : "—"}
-              </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">
-                Gross win ÷ gross loss
-              </p>
-            </div>
-            <div>
-              <p className="metric-label">Avg R</p>
-              <p
-                className={clsx(
-                  "metric-value mt-1",
-                  (metrics.avgR ?? 0) > 0 && "pnl-profit",
-                  (metrics.avgR ?? 0) < 0 && "pnl-loss"
-                )}
-              >
-                {formatR(metrics.avgR)}
-              </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">
-                Risk-normalized return
-              </p>
+            <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-[var(--border)]">
+              <div>
+                <p className="text-xs text-[var(--text-tertiary)]">Expectancy</p>
+                <p
+                  className={clsx(
+                    "text-sm font-semibold tabular-nums",
+                    (metrics.expectancy ?? 0) > 0 && "pnl-profit",
+                    (metrics.expectancy ?? 0) < 0 && "pnl-loss"
+                  )}
+                >
+                  {formatCurrency(metrics.expectancy)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-tertiary)]">Profit factor</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {metrics.profitFactor != null
+                    ? formatNumber(metrics.profitFactor, 2)
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-tertiary)]">Avg R</p>
+                <p
+                  className={clsx(
+                    "text-sm font-semibold tabular-nums",
+                    (metrics.avgR ?? 0) > 0 && "pnl-profit",
+                    (metrics.avgR ?? 0) < 0 && "pnl-loss"
+                  )}
+                >
+                  {formatR(metrics.avgR)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-tertiary)]">Win rate</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {formatPct(metrics.winRate)}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -197,47 +237,26 @@ export function Dashboard() {
         />
       </section>
 
-      {/* Equity + type breakdown */}
+      {/* Trading curve + entry hour breakdown */}
       <section className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <div className="card p-5 sm:p-6 lg:col-span-3">
           <SectionHeader
-            title="Equity curve"
-            description="Cumulative realized P&L over time"
+            title="Trading curve"
+            description="Cumulative realized P&L over the selected range"
           />
           <EquityCurve data={equity} />
         </div>
         <div className="card p-5 sm:p-6 lg:col-span-2">
           <SectionHeader
-            title="By trade style"
-            description="Intraday · Swing · Positional"
+            title="By entry hour"
+            description="P&L by hour of entry"
           />
-          <BreakdownBars data={byType} metric="totalPnl" height={280} />
-          <div className="mt-4 space-y-2">
-            {byType.map((b) => (
-              <div
-                key={b.key}
-                className="flex items-center justify-between text-sm py-1.5 border-t border-[var(--border)]"
-              >
-                <span className="text-[var(--text-secondary)]">
-                  {b.label}
-                  <span className="text-[var(--text-tertiary)] ml-1.5 text-xs">
-                    {b.trades}t · {formatPct(b.winRate, 0)} WR
-                  </span>
-                </span>
-                <span
-                  className={clsx(
-                    "font-semibold tabular-nums",
-                    b.totalPnl > 0 && "pnl-profit",
-                    b.totalPnl < 0 && "pnl-loss"
-                  )}
-                >
-                  {formatCurrency(b.totalPnl)}
-                </span>
-              </div>
-            ))}
-          </div>
+          <BreakdownBars data={byHour} metric="totalPnl" height={280} />
         </div>
       </section>
+
+      {/* Daily card export */}
+      <DailyCardExport trades={trades} />
 
       {/* R dist + calendar */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -276,7 +295,11 @@ export function Dashboard() {
         />
         <MetricCard
           label="Average loser"
-          value={formatCurrency(metrics.avgLoss != null ? -metrics.avgLoss : null)}
+          value={
+            metrics.avgLoss != null
+              ? formatCurrency(-Math.abs(metrics.avgLoss))
+              : "—"
+          }
           tone="loss"
           icon={<Activity className="h-4 w-4" />}
           hint={metrics.avgLossR != null ? `Avg ${formatR(metrics.avgLossR)}` : undefined}
@@ -314,7 +337,7 @@ export function Dashboard() {
             </span>
           )
         )}
-        <span className="self-center">· Demo data loads automatically on first visit</span>
+        <span className="self-center">· Only your real trades are shown</span>
       </section>
     </div>
   );

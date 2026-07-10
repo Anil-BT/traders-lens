@@ -146,8 +146,8 @@ export function PnLCalendar({ days }: { days: DayPnl[] }) {
               {entry && (
                 <span className="text-[0.6rem] sm:text-[0.65rem] font-semibold tabular-nums leading-none">
                   {Math.abs(entry.pnl) >= 1000
-                    ? `${entry.pnl > 0 ? "+" : "−"}${(Math.abs(entry.pnl) / 1000).toFixed(1)}k`
-                    : `${entry.pnl > 0 ? "+" : ""}${Math.round(entry.pnl)}`}
+                    ? `${entry.pnl > 0 ? "+" : "-"}₹${(Math.abs(entry.pnl) / 1000).toFixed(1)}k`
+                    : `${entry.pnl > 0 ? "+" : entry.pnl < 0 ? "-" : ""}₹${Math.round(Math.abs(entry.pnl))}`}
                 </span>
               )}
             </div>

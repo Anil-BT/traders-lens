@@ -22,6 +22,8 @@ export interface Trade {
   exitDate?: string;
   entryPrice: number;
   exitPrice?: number;
+  /** Option strike price (e.g. 24500) */
+  strikePrice?: number;
   quantity: number;
   stopLoss?: number;
   takeProfit?: number;
@@ -31,7 +33,7 @@ export interface Trade {
   emotion?: EmotionTag | string;
   notes?: string;
   thesis?: string;
-  /** Dollar amount risked at entry (1R). Used for R-multiple. */
+  /** Amount risked at entry (1R). Used for R-multiple. */
   riskAmount?: number;
   createdAt: string;
   updatedAt: string;
@@ -46,6 +48,7 @@ export interface TradeInput {
   exitDate?: string;
   entryPrice: number;
   exitPrice?: number;
+  strikePrice?: number;
   quantity: number;
   stopLoss?: number;
   takeProfit?: number;

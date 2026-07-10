@@ -63,6 +63,9 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
   const [exitPrice, setExitPrice] = useState(
     initial?.exitPrice?.toString() ?? ""
   );
+  const [strikePrice, setStrikePrice] = useState(
+    initial?.strikePrice?.toString() ?? ""
+  );
   const [quantity, setQuantity] = useState(initial?.quantity?.toString() ?? "");
   const [stopLoss, setStopLoss] = useState(initial?.stopLoss?.toString() ?? "");
   const [takeProfit, setTakeProfit] = useState(
@@ -78,25 +81,25 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [tags, setTags] = useState(initial?.tags?.join(", ") ?? "");
 
+  // Options-style: P&L = (exit − entry) × qty − fees for long and short
   const previewPnl = useMemo(() => {
     const ep = parseFloat(entryPrice);
     const xp = parseFloat(exitPrice);
     const q = parseFloat(quantity);
     const f = parseFloat(fees) || 0;
     if (!ep || !xp || !q || status === "open") return null;
-    const diff = direction === "long" ? xp - ep : ep - xp;
-    return diff * q - f;
-  }, [entryPrice, exitPrice, quantity, fees, direction, status]);
+    return (xp - ep) * q - f;
+  }, [entryPrice, exitPrice, quantity, fees, status]);
 
   const inferredRisk = useMemo(() => {
     const ep = parseFloat(entryPrice);
     const sl = parseFloat(stopLoss);
     const q = parseFloat(quantity);
     if (!ep || !sl || !q) return null;
-    const per = direction === "long" ? ep - sl : sl - ep;
+    const per = Math.abs(ep - sl);
     if (per <= 0) return null;
     return per * q;
-  }, [entryPrice, stopLoss, quantity, direction]);
+  }, [entryPrice, stopLoss, quantity]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -133,6 +136,7 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
           : undefined,
       entryPrice: ep,
       exitPrice: status === "closed" ? parseFloat(exitPrice) : undefined,
+      strikePrice: strikePrice ? parseFloat(strikePrice) : undefined,
       quantity: q,
       stopLoss: stopLoss ? parseFloat(stopLoss) : undefined,
       takeProfit: takeProfit ? parseFloat(takeProfit) : undefined,
@@ -285,7 +289,7 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
             />
           </div>
           <div>
-            <label className="label">Entry price</label>
+            <label className="label">Entry price (premium)</label>
             <input
               className="input"
               type="number"
@@ -295,6 +299,18 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
               value={entryPrice}
               onChange={(e) => setEntryPrice(e.target.value)}
               required
+            />
+          </div>
+          <div>
+            <label className="label">Strike price</label>
+            <input
+              className="input"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="e.g. 24500"
+              value={strikePrice}
+              onChange={(e) => setStrikePrice(e.target.value)}
             />
           </div>
           {status === "closed" && (
@@ -310,7 +326,7 @@ export function TradeForm({ initial, mode = "create", onSuccess }: Props) {
                 />
               </div>
               <div>
-                <label className="label">Exit price</label>
+                <label className="label">Exit price (premium)</label>
                 <input
                   className="input"
                   type="number"

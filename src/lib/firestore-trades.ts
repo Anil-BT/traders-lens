@@ -45,6 +45,8 @@ function docToTrade(data: Record<string, unknown>): Trade {
     exitDate: data.exitDate ? String(data.exitDate) : undefined,
     entryPrice: Number(data.entryPrice),
     exitPrice: data.exitPrice != null ? Number(data.exitPrice) : undefined,
+    strikePrice:
+      data.strikePrice != null ? Number(data.strikePrice) : undefined,
     quantity: Number(data.quantity),
     stopLoss: data.stopLoss != null ? Number(data.stopLoss) : undefined,
     takeProfit: data.takeProfit != null ? Number(data.takeProfit) : undefined,
@@ -83,6 +85,7 @@ export async function firestoreAddTrade(
     exitDate: input.exitDate,
     entryPrice: input.entryPrice,
     exitPrice: input.exitPrice,
+    strikePrice: input.strikePrice,
     quantity: input.quantity,
     stopLoss: input.stopLoss,
     takeProfit: input.takeProfit,

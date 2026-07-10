@@ -48,7 +48,7 @@ Most journals dump spreadsheets on you. Traders Lens focuses on what actually im
 - **Calendar heatmap** — daily P&L intensity + day list
 - **Firebase Auth + Firestore** — email/Google login; trades sync per account
 - **Local fallback** — IndexedDB when offline / no Firebase config
-- **Export / import** JSON · migrate local → cloud · demo data
+- **Export / import** JSON · migrate local → cloud
 
 ## Quick start
 
@@ -71,7 +71,7 @@ cp .env.example .env.local
 # paste Firebase web config, enable Email + Google Auth, create Firestore, publish firestore.rules
 ```
 
-Demo trades seed automatically in local mode the first time so charts aren’t empty.
+No dummy trades are seeded — the journal starts empty until you log real trades.
 
 ## Stack
 

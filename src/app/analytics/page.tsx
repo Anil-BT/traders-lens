@@ -34,7 +34,7 @@ import { TRADE_TYPE_LABELS } from "@/lib/types";
 type Scope = "all" | TradeType;
 
 export default function AnalyticsPage() {
-  const { trades, loading } = useTrades();
+  const { rangeTrades, loading } = useTrades();
   const [scope, setScope] = useState<Scope>("all");
   const [barMetric, setBarMetric] = useState<"totalPnl" | "winRate" | "avgR">(
     "totalPnl"
@@ -42,11 +42,11 @@ export default function AnalyticsPage() {
 
   const scoped = useMemo(
     () =>
-      filterTrades(trades, {
+      filterTrades(rangeTrades, {
         tradeType: scope === "all" ? "all" : scope,
         status: "closed",
       }),
-    [trades, scope]
+    [rangeTrades, scope]
   );
 
   const metrics = useMemo(() => computeMetrics(scoped), [scoped]);
@@ -160,7 +160,7 @@ export default function AnalyticsPage() {
       {/* Equity */}
       <section className="card p-5 sm:p-6">
         <SectionHeader
-          title="Equity curve"
+          title="Trading curve"
           description={
             scope === "all"
               ? "All closed trades"
@@ -209,7 +209,7 @@ export default function AnalyticsPage() {
         <div className="card p-5 sm:p-6">
           <SectionHeader
             title="By entry hour"
-            description="Intraday only · session timing"
+            description="P&L by hour of entry"
           />
           <BreakdownBars data={byHour} metric={barMetric} />
         </div>

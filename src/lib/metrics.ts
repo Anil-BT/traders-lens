@@ -18,13 +18,44 @@ import type {
 } from "./types";
 import { TRADE_TYPE_LABELS } from "./types";
 
+/**
+ * Options-style P&L on premium / price:
+ * Long  → profit when exit > entry  (buy low, sell high)
+ * Short → profit when exit > entry  (options short treated as premium leg;
+ *           entry 10 → exit 11 = profit, same price direction as long)
+ *
+ * P&L = (exit − entry) × quantity − fees  for both sides.
+ * Direction is kept for analytics / bias tagging.
+ */
 export function computePnl(trade: Trade): number | null {
   if (trade.status !== "closed" || trade.exitPrice == null) return null;
-  const diff =
-    trade.direction === "long"
-      ? trade.exitPrice - trade.entryPrice
-      : trade.entryPrice - trade.exitPrice;
+  const diff = trade.exitPrice - trade.entryPrice;
   return diff * trade.quantity - (trade.fees || 0);
+}
+
+/** Trades closed on a calendar day (local), by exit date. */
+export function tradesForDate(
+  trades: ComputedTrade[],
+  dateKey: string
+): ComputedTrade[] {
+  return trades.filter((t) => {
+    if (t.status !== "closed" || !t.exitDate || t.pnl === null) return false;
+    return format(startOfDay(parseISO(t.exitDate)), "yyyy-MM-dd") === dateKey;
+  });
+}
+
+export function daySummary(trades: ComputedTrade[], dateKey: string) {
+  const list = tradesForDate(trades, dateKey);
+  const pnl = list.reduce((s, t) => s + (t.pnl ?? 0), 0);
+  const winners = list.filter((t) => (t.pnl ?? 0) > 0).length;
+  return {
+    trades: list,
+    count: list.length,
+    pnl,
+    winners,
+    losers: list.filter((t) => (t.pnl ?? 0) < 0).length,
+    winRate: list.length ? (winners / list.length) * 100 : 0,
+  };
 }
 
 export function computeRMultiple(trade: Trade, pnl: number | null): number | null {
@@ -32,14 +63,11 @@ export function computeRMultiple(trade: Trade, pnl: number | null): number | nul
   if (trade.riskAmount && trade.riskAmount > 0) {
     return pnl / trade.riskAmount;
   }
-  // Infer 1R from stop distance if available
+  // Infer 1R from stop distance (absolute premium risk)
   if (trade.stopLoss != null && trade.stopLoss > 0) {
-    const riskPerShare =
-      trade.direction === "long"
-        ? trade.entryPrice - trade.stopLoss
-        : trade.stopLoss - trade.entryPrice;
-    if (riskPerShare > 0) {
-      const risk = riskPerShare * trade.quantity;
+    const riskPerUnit = Math.abs(trade.entryPrice - trade.stopLoss);
+    if (riskPerUnit > 0) {
+      const risk = riskPerUnit * trade.quantity;
       return risk > 0 ? pnl / risk : null;
     }
   }
@@ -54,14 +82,9 @@ export function computeHoldHours(trade: Trade): number | null {
 
 export function computePlannedRR(trade: Trade): number | null {
   if (trade.stopLoss == null || trade.takeProfit == null) return null;
-  const risk =
-    trade.direction === "long"
-      ? trade.entryPrice - trade.stopLoss
-      : trade.stopLoss - trade.entryPrice;
-  const reward =
-    trade.direction === "long"
-      ? trade.takeProfit - trade.entryPrice
-      : trade.entryPrice - trade.takeProfit;
+  // Options premium style: risk/reward from absolute price moves
+  const risk = Math.abs(trade.entryPrice - trade.stopLoss);
+  const reward = Math.abs(trade.takeProfit - trade.entryPrice);
   if (risk <= 0) return null;
   return reward / risk;
 }
@@ -100,11 +123,11 @@ export function filterTrades(
       const hay = `${t.symbol} ${t.setup ?? ""} ${t.notes ?? ""} ${t.thesis ?? ""} ${t.tags.join(" ")}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
-    if (filters.range?.from) {
-      if (t.entryDate < filters.range.from) return false;
-    }
-    if (filters.range?.to) {
-      if (t.entryDate > filters.range.to) return false;
+    if (filters.range?.from || filters.range?.to) {
+      // Use exit day for closed trades, entry day for open
+      const day = (t.exitDate || t.entryDate).slice(0, 10);
+      if (filters.range.from && day < filters.range.from) return false;
+      if (filters.range.to && day > filters.range.to) return false;
     }
     return true;
   });
@@ -353,10 +376,10 @@ export function breakdownByWeekday(trades: ComputedTrade[]): BreakdownItem[] {
   );
 }
 
+/** Performance by entry hour (0–23), all trade styles. */
 export function breakdownByHour(trades: ComputedTrade[]): BreakdownItem[] {
   const map = new Map<string, ComputedTrade[]>();
   for (const t of trades) {
-    if (t.tradeType !== "intraday") continue;
     const d = parseISO(t.entryDate);
     const h = getHours(d);
     const k = String(h).padStart(2, "0");

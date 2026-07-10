@@ -4,12 +4,13 @@ import { useMemo } from "react";
 import { useTrades } from "@/context/TradesContext";
 import { PnLCalendar } from "@/components/calendar/PnLCalendar";
 import { MetricCard } from "@/components/ui/MetricCard";
+import { DailyCardExport } from "@/components/dashboard/DailyCardExport";
 import { dailyPnlMap } from "@/lib/metrics";
 import { formatCurrency, formatPct, clsx } from "@/lib/format";
 
 export default function CalendarPage() {
-  const { trades, loading } = useTrades();
-  const days = useMemo(() => dailyPnlMap(trades), [trades]);
+  const { trades, rangeTrades, loading } = useTrades();
+  const days = useMemo(() => dailyPnlMap(rangeTrades), [rangeTrades]);
 
   const stats = useMemo(() => {
     const green = days.filter((d) => d.pnl > 0);
@@ -83,6 +84,8 @@ export default function CalendarPage() {
       <section className="card p-5 sm:p-8">
         <PnLCalendar days={days} />
       </section>
+
+      <DailyCardExport trades={trades} />
 
       {/* Day list */}
       <section className="card overflow-hidden">

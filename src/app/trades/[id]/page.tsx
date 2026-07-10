@@ -143,9 +143,17 @@ export default function TradeDetailPage({
       </header>
 
       <section className="card p-6 grid grid-cols-2 sm:grid-cols-3 gap-6">
-        <Stat label="Entry" value={formatNumber(trade.entryPrice)} sub={formatDateTime(trade.entryDate)} />
         <Stat
-          label="Exit"
+          label="Strike"
+          value={
+            trade.strikePrice != null
+              ? trade.strikePrice.toLocaleString("en-IN")
+              : "—"
+          }
+        />
+        <Stat label="Entry premium" value={formatNumber(trade.entryPrice)} sub={formatDateTime(trade.entryDate)} />
+        <Stat
+          label="Exit premium"
           value={trade.exitPrice != null ? formatNumber(trade.exitPrice) : "—"}
           sub={formatDateTime(trade.exitDate)}
         />

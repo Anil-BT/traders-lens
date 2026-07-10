@@ -18,14 +18,12 @@ import {
   importTradesJson as localImport,
   clearAllTrades as localClear,
 } from "@/lib/db";
-import { buildSeedTrades, seedIfEmpty, reseedDemoData } from "@/lib/seed";
 import {
   firestoreAddTrade,
   firestoreBulkUpsert,
   firestoreClearTrades,
   firestoreDeleteTrade,
   firestoreGetTrades,
-  firestoreSeedDemo,
   firestoreUpdateTrade,
 } from "@/lib/firestore-trades";
 import {
@@ -33,8 +31,13 @@ import {
   enrichTrades,
   filterTrades,
 } from "@/lib/metrics";
+import {
+  resolveDateRange,
+  type DatePreset,
+} from "@/lib/date-range";
 import type {
   ComputedTrade,
+  DateRangeFilter,
   PerformanceMetrics,
   Trade,
   TradeFilters,
@@ -44,6 +47,8 @@ import { useAuth, useStorageMode } from "@/context/AuthContext";
 
 interface TradesContextValue {
   trades: ComputedTrade[];
+  /** Trades within the global time range (all other filters off). */
+  rangeTrades: ComputedTrade[];
   loading: boolean;
   storageMode: "firestore" | "local";
   metrics: PerformanceMetrics;
@@ -51,15 +56,20 @@ interface TradesContextValue {
   setFilters: (f: TradeFilters | ((prev: TradeFilters) => TradeFilters)) => void;
   filtered: ComputedTrade[];
   filteredMetrics: PerformanceMetrics;
+  datePreset: DatePreset;
+  setDatePreset: (p: DatePreset) => void;
+  customRange: DateRangeFilter;
+  setCustomRange: (
+    r: DateRangeFilter | ((prev: DateRangeFilter) => DateRangeFilter)
+  ) => void;
+  dateRange: DateRangeFilter;
   refresh: () => Promise<void>;
   createTrade: (input: TradeInput) => Promise<void>;
   editTrade: (id: string, input: Partial<TradeInput>) => Promise<void>;
   removeTrade: (id: string) => Promise<void>;
   exportJson: () => Promise<string>;
   importJson: (json: string) => Promise<number>;
-  loadDemo: () => Promise<void>;
   clearAll: () => Promise<void>;
-  /** Push local IndexedDB trades into the signed-in Firestore account. */
   migrateLocalToCloud: () => Promise<number>;
 }
 
@@ -75,11 +85,38 @@ export function TradesProvider({ children }: { children: ReactNode }) {
     direction: "all",
     status: "all",
   });
+  const [datePreset, setDatePreset] = useState<DatePreset>("all");
+  const [customRange, setCustomRange] = useState<DateRangeFilter>({});
+
+  const dateRange = useMemo(
+    () => resolveDateRange(datePreset, customRange),
+    [datePreset, customRange]
+  );
 
   const refresh = useCallback(async () => {
     let raw: Trade[] = [];
     if (storageMode === "firestore" && user) {
+      // 1) Cloud trades for this account
       raw = await firestoreGetTrades(user.uid);
+
+      // 2) Pull any local / legacy browser trades into the cloud
+      //    (covers rename pulse-journal → traders-lens + first sign-in)
+      try {
+        const local = await localGetAll();
+        if (local.length > 0) {
+          const cloudIds = new Set(raw.map((t) => t.id));
+          const missing = local.filter((t) => !cloudIds.has(t.id));
+          if (missing.length > 0) {
+            await firestoreBulkUpsert(user.uid, missing);
+            raw = await firestoreGetTrades(user.uid);
+            console.info(
+              `Traders Lens: synced ${missing.length} local trade(s) to cloud`
+            );
+          }
+        }
+      } catch (syncErr) {
+        console.warn("Local→cloud sync skipped:", syncErr);
+      }
     } else {
       raw = await localGetAll();
     }
@@ -92,9 +129,6 @@ export function TradesProvider({ children }: { children: ReactNode }) {
     (async () => {
       setLoading(true);
       try {
-        if (storageMode === "local") {
-          await seedIfEmpty();
-        }
         if (!cancelled) await refresh();
       } catch (err) {
         console.error("Failed to load trades", err);
@@ -108,8 +142,16 @@ export function TradesProvider({ children }: { children: ReactNode }) {
     };
   }, [authLoading, storageMode, user?.uid, refresh]);
 
-  const metrics = useMemo(() => computeMetrics(trades), [trades]);
-  const filtered = useMemo(() => filterTrades(trades, filters), [trades, filters]);
+  // Global time range applies to all metrics / charts / lists
+  const rangeTrades = useMemo(
+    () => filterTrades(trades, { range: dateRange }),
+    [trades, dateRange]
+  );
+  const metrics = useMemo(() => computeMetrics(rangeTrades), [rangeTrades]);
+  const filtered = useMemo(
+    () => filterTrades(trades, { ...filters, range: dateRange }),
+    [trades, filters, dateRange]
+  );
   const filteredMetrics = useMemo(() => computeMetrics(filtered), [filtered]);
 
   const createTrade = useCallback(
@@ -185,21 +227,14 @@ export function TradesProvider({ children }: { children: ReactNode }) {
     [storageMode, user, refresh]
   );
 
-  const loadDemo = useCallback(async () => {
-    if (storageMode === "firestore" && user) {
-      await firestoreSeedDemo(user.uid, buildSeedTrades());
-    } else {
-      await reseedDemoData();
-    }
-    await refresh();
-  }, [storageMode, user, refresh]);
-
   const clearAll = useCallback(async () => {
+    // Always clear browser storage first so refresh() cannot re-upload
+    // local/legacy trades back into Firestore.
+    await localClear();
     if (storageMode === "firestore" && user) {
       await firestoreClearTrades(user.uid);
-    } else {
-      await localClear();
     }
+    setTrades([]);
     await refresh();
   }, [storageMode, user, refresh]);
 
@@ -217,6 +252,7 @@ export function TradesProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       trades,
+      rangeTrades,
       loading: loading || authLoading,
       storageMode,
       metrics,
@@ -224,18 +260,23 @@ export function TradesProvider({ children }: { children: ReactNode }) {
       setFilters,
       filtered,
       filteredMetrics,
+      datePreset,
+      setDatePreset,
+      customRange,
+      setCustomRange,
+      dateRange,
       refresh,
       createTrade,
       editTrade,
       removeTrade,
       exportJson,
       importJson,
-      loadDemo,
       clearAll,
       migrateLocalToCloud,
     }),
     [
       trades,
+      rangeTrades,
       loading,
       authLoading,
       storageMode,
@@ -243,13 +284,15 @@ export function TradesProvider({ children }: { children: ReactNode }) {
       filters,
       filtered,
       filteredMetrics,
+      datePreset,
+      customRange,
+      dateRange,
       refresh,
       createTrade,
       editTrade,
       removeTrade,
       exportJson,
       importJson,
-      loadDemo,
       clearAll,
       migrateLocalToCloud,
     ]

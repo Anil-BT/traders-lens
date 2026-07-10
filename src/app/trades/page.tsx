@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Download, Upload, RefreshCw, Trash2, Cloud } from "lucide-react";
+import { Download, Upload, Trash2, Cloud } from "lucide-react";
 import { useRef } from "react";
 import { useTrades } from "@/context/TradesContext";
 import { TradeTable } from "@/components/trades/TradeTable";
@@ -18,7 +18,6 @@ export default function TradesPage() {
     removeTrade,
     exportJson,
     importJson,
-    loadDemo,
     clearAll,
     migrateLocalToCloud,
     storageMode,
@@ -195,26 +194,24 @@ export default function TradesPage() {
           )}
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={async () => {
-              if (confirm("Replace all trades with demo data?")) {
-                await loadDemo();
-              }
-            }}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Load demo data
-          </button>
-          <button
-            type="button"
             className="btn btn-danger btn-sm"
             onClick={async () => {
               if (
-                confirm(
-                  "Delete ALL trades permanently? This cannot be undone."
+                !confirm(
+                  "Delete ALL trades permanently? This clears cloud and this browser. Cannot be undone."
                 )
               ) {
+                return;
+              }
+              try {
                 await clearAll();
+              } catch (e) {
+                console.error(e);
+                alert(
+                  e instanceof Error
+                    ? `Clear failed: ${e.message}`
+                    : "Clear failed. Check console / Firestore rules."
+                );
               }
             }}
           >

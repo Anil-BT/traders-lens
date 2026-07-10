@@ -1,6 +1,63 @@
 # Firebase setup — Traders Lens
 
-Traders Lens uses **Firebase Authentication** + **Cloud Firestore** so trades sync across browsers and devices.
+Traders Lens uses **Firebase Authentication** + **Cloud Firestore** for data, and **Firebase Hosting** to serve the Next.js website.
+
+---
+
+## Deploy the website (Firebase Hosting)
+
+### Prerequisites
+
+1. Auth + Firestore already set up (sections below)
+2. **Blaze plan** (pay-as-you-go) — required for Next.js on Firebase Hosting  
+   (you still get free quotas; card on file only)
+   - Console → ⚙️ Project settings → **Usage and billing** → modify plan → **Blaze**
+3. `.env.local` filled with your web config (used at build time)
+
+### Deploy commands
+
+```bash
+cd ~/traders-lens
+
+# 1. Log in (browser opens once)
+npx firebase login
+
+# 2. Enable Next.js / web frameworks support
+npx firebase experiments:enable webframeworks
+
+# 3. Confirm project
+npx firebase use traders-lens
+
+# 4. Deploy site + Firestore rules
+npm run deploy
+# or only hosting:
+# npm run deploy:hosting
+```
+
+After deploy, your URL is typically:
+
+`https://traders-lens.web.app`  
+or  
+`https://traders-lens.firebaseapp.com`
+
+### Authorized domains
+
+**Authentication → Settings → Authorized domains** — add:
+
+- `traders-lens.web.app`
+- `traders-lens.firebaseapp.com`
+- (and any custom domain later)
+
+### Redeploy after code changes
+
+```bash
+git pull   # if needed
+npm run deploy:hosting
+```
+
+---
+
+## Backend setup (Auth + Firestore)
 
 ## 1. Create a Firebase project
 
